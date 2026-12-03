@@ -122,12 +122,16 @@ Each knowledge item carries both a `claim` (a true statement) and a `misconcepti
 
 ## Running it
 
-A live instance is deployed on Render from this repository. The `Dockerfile` reads `$PORT` (Render
-injects one; the default is 8000), and `render.yaml` is the blueprint: Docker runtime, free plan,
-health check on `/api/health`, and `QUIZBUILDER_LLM_API_KEY` as a dashboard secret. Free instances
-sleep after 15 idle minutes, so `.github/workflows/keep-alive.yml` pings `/api/health` every 10
-minutes during 06:00-22:00 WIB only — 24/7 pinging would be 744 hours in a 31-day month against
-Render's 750 free instance-hour quota, and an overage suspends every free service in the workspace.
+A live instance runs on a Hugging Face Space. Free Spaces no longer offer the Docker SDK, so
+`app.py` mounts a small Gradio Blocks page at `/gradio` and serves the real FastAPI application
+next to it with uvicorn; the quiz UI, the JSON API, and `/docs` are unchanged. `README_HF.md` is
+the Space's own README with the Gradio frontmatter, and `requirements.txt` is what the Space
+installs. The `Dockerfile` still reads `$PORT` (default 8000) and runs the app standalone.
+
+`render.yaml` and `.github/workflows/keep-alive.yml` are kept for the Render path, which needs a
+payment method on file; the free-tier keep-alive pings `/api/health` every 10 minutes during
+06:00-22:00 WIB only, because a 24/7 ping is 744 hours in a 31-day month against Render's 750
+free instance hours and an overage suspends every free service in the workspace.
 
 ```bash
 pip install -e ".[dev]"

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T12:42:33+07:00",
+  "generated_at": "2026-12-03T22:21:17+07:00",
   "generator": "template",
   "seed": 7,
   "cases": 12,
@@ -101,9 +101,8 @@
       "retrieval_hit_at_5": true,
       "difficulty_matched": "4/4",
       "templates": {
-        "statement": 2,
+        "statement": 3,
         "truefalse": 4,
-        "cloze": 1,
         "odd_one_out": 1
       },
       "problems": []
@@ -141,8 +140,9 @@
       "retrieval_hit_at_5": true,
       "difficulty_matched": "4/4",
       "templates": {
-        "statement": 3,
+        "statement": 2,
         "truefalse": 4,
+        "cloze": 1,
         "odd_one_out": 1
       },
       "problems": []
