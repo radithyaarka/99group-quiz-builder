@@ -122,6 +122,13 @@ Each knowledge item carries both a `claim` (a true statement) and a `misconcepti
 
 ## Running it
 
+A live instance is deployed on Render from this repository. The `Dockerfile` reads `$PORT` (Render
+injects one; the default is 8000), and `render.yaml` is the blueprint: Docker runtime, free plan,
+health check on `/api/health`, and `QUIZBUILDER_LLM_API_KEY` as a dashboard secret. Free instances
+sleep after 15 idle minutes, so `.github/workflows/keep-alive.yml` pings `/api/health` every 10
+minutes during 06:00-22:00 WIB only — 24/7 pinging would be 744 hours in a 31-day month against
+Render's 750 free instance-hour quota, and an overage suspends every free service in the workspace.
+
 ```bash
 pip install -e ".[dev]"
 
