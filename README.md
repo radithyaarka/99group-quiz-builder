@@ -122,11 +122,15 @@ Each knowledge item carries both a `claim` (a true statement) and a `misconcepti
 
 ## Running it
 
-A live instance runs on a Hugging Face Space. Free Spaces no longer offer the Docker SDK, so
-`app.py` mounts a small Gradio Blocks page at `/gradio` and serves the real FastAPI application
-next to it with uvicorn; the quiz UI, the JSON API, and `/docs` are unchanged. `README_HF.md` is
-the Space's own README with the Gradio frontmatter, and `requirements.txt` is what the Space
-installs. The `Dockerfile` still reads `$PORT` (default 8000) and runs the app standalone.
+A live instance runs on a Hugging Face Space: **https://areuka-quizbot.hf.space**.
+
+Free Spaces no longer offer the Docker SDK, so `app.py` mounts a small Gradio Blocks page at
+`/gradio` and serves the real FastAPI application next to it with uvicorn; the quiz UI, the JSON
+API, and `/docs` are unchanged. Free Spaces are also ZeroGPU, which refuses to start without a
+`@spaces.GPU` function — `app.py` defines a no-op marker, and the generator itself stays CPU-only.
+`README_HF.md` is the Space's own README with the Gradio frontmatter, and `requirements.txt` is
+what the Space installs. The `Dockerfile` still reads `$PORT` (default 8000) and runs the app
+standalone.
 
 `render.yaml` and `.github/workflows/keep-alive.yml` are kept for the Render path, which needs a
 payment method on file; the free-tier keep-alive pings `/api/health` every 10 minutes during
