@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import random
+from typing import Literal
 
-from . import llm
-from .models import Difficulty, DraftQuestion, Question, Quiz, QuizRequest, now_iso
+from . import llm, templates
+from .models import Difficulty, DraftQuestion, KnowledgeItem, Question, Quiz, QuizRequest, now_iso
 from .retrieval import Retriever, Scored
 from .validator import Rejection, validate_many
 
@@ -34,7 +35,7 @@ def build_mcq(item_id: str, item_question: str, answer: str, distractors: list[s
 
 def build_truefalse(item_id: str, item_claim: str, item_misconception: str | None,
                     explanation: str, difficulty: Difficulty, topics: list[str],
-                    rng: random.Random) -> Question:
+                    rng: random.Random, generator: Literal["bank", "template"] = "bank") -> Question:
     if item_misconception and rng.random() < 0.5:
         prompt = item_misconception
         answer_index = 1
@@ -50,7 +51,8 @@ def build_truefalse(item_id: str, item_claim: str, item_misconception: str | Non
         explanation=explanation,
         difficulty=difficulty,
         topics=topics,
-        generator="bank",
+        generator=generator,
+        template="truefalse",
         source_id=item_id,
     )
 
@@ -107,6 +109,30 @@ def _bank_questions(scored: list[Scored], req: QuizRequest, seed: int) -> list[Q
     return questions
 
 
+def _template_questions(scored: list[Scored], req: QuizRequest, seed: int,
+                        pool: list[KnowledgeItem]) -> list[Question]:
+    """Compose new prompts from KB facts; fall back to a curated item only when a template cannot be built."""
+    rng = random.Random(seed)
+    types = req.types or ["mcq"]
+    questions: list[Question] = []
+    for idx, scored_item in enumerate(scored):
+        item = scored_item.item
+        kind = types[idx % len(types)]
+        if kind == "truefalse" and item.claim and item.misconception:
+            questions.append(
+                build_truefalse(item.id, item.claim, item.misconception, item.explanation,
+                                item.difficulty, item.topics, rng, generator="template")
+            )
+            continue
+
+        question = templates.build(item, pool, rng, start=idx)
+        if question is None:
+            question = build_mcq(item.id, item.question, item.answer, item.distractors,
+                                 item.explanation, item.difficulty, item.topics, rng)
+        questions.append(question)
+    return questions
+
+
 def _llm_questions(drafts: list[DraftQuestion], items_by_id: dict[str, object]) -> list[Question]:
     questions: list[Question] = []
     for draft in drafts:
@@ -143,6 +169,29 @@ def generate_bank_quiz(retriever: Retriever, req: QuizRequest) -> Quiz:
             "types": req.types,
             "retrieval": "tfidf-local",
             "generator": "bank",
+            "top_scores": top_scores,
+        },
+    )
+
+
+def generate_template_quiz(retriever: Retriever, req: QuizRequest) -> Quiz:
+    seed = req.seed if req.seed is not None else random.randrange(1, 10**9)
+    chosen, top_scores = _select(retriever, req)
+    questions = _template_questions(chosen, req, seed, retriever.items)
+    template_count = sum(1 for question in questions if question.generator == "template")
+    return Quiz(
+        topic=req.topic,
+        generated_at=now_iso(),
+        questions=questions,
+        meta={
+            "seed": seed,
+            "count": len(questions),
+            "difficulty": req.difficulty,
+            "types": req.types,
+            "retrieval": "tfidf-local",
+            "generator": "template",
+            "template_questions": template_count,
+            "bank_fallback": len(questions) - template_count,
             "top_scores": top_scores,
         },
     )
@@ -255,8 +304,10 @@ def _fallback_quiz(retriever: Retriever, req: QuizRequest, error: str) -> Quiz:
 def generate_quiz(retriever: Retriever, req: QuizRequest) -> Quiz:
     if req.generator == "bank":
         return generate_bank_quiz(retriever, req)
+    if req.generator == "template":
+        return generate_template_quiz(retriever, req)
     if req.generator == "llm":
         return generate_llm_quiz(retriever, req)
     if llm.llm_available():
         return generate_llm_quiz(retriever, req)
-    return generate_bank_quiz(retriever, req)
+    return generate_template_quiz(retriever, req)

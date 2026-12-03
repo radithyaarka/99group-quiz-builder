@@ -86,6 +86,9 @@ function statusLine(quiz) {
     parts.push(`${meta.llm_questions} written by the LLM from the knowledge base`);
     if (meta.bank_topup) parts.push(`${meta.bank_topup} topped up from the bank`);
     if ((meta.rejections || []).length) parts.push(`${meta.rejections.length} rejected`);
+  } else if (meta.generator === "template") {
+    parts.push(`${meta.template_questions} composed from the knowledge base`);
+    if (meta.bank_fallback) parts.push(`${meta.bank_fallback} from the curated bank`);
   } else if (meta.fallback_reason) {
     parts.push(`LLM unavailable (${meta.fallback_reason}), using the curated bank`);
   } else {
@@ -113,7 +116,8 @@ function renderQuiz(quiz) {
     const meta = document.createElement("p");
     meta.className = "meta";
     const source = question.source_id ? ` · grounded: ${question.source_id}` : "";
-    meta.textContent = `${question.generator.toUpperCase()} · ${question.difficulty}${source}`;
+    const template = question.template ? ` · ${question.template}` : "";
+    meta.textContent = `${question.generator.toUpperCase()}${template} · ${question.difficulty}${source}`;
     body.appendChild(meta);
 
     const title = document.createElement("h3");

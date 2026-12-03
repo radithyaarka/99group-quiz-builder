@@ -124,13 +124,13 @@ def test_validate_many_dedupes_sources(items_by_id: dict) -> None:
     assert rejected[0].reason == "duplicate source in one quiz"
 
 
-def test_llm_mode_falls_back_to_bank_without_key(items_by_id: dict, monkeypatch) -> None:
+def test_auto_without_key_uses_template(items_by_id: dict, monkeypatch) -> None:
     from quizbuilder.generator import generate_quiz
 
     monkeypatch.setattr("quizbuilder.llm.llm_available", lambda: False)
     retriever = Retriever(list(items_by_id.values()))
     quiz = generate_quiz(retriever, QuizRequest(topic="KPR", num_questions=3, generator="auto"))
-    assert quiz.meta["generator"] == "bank"
+    assert quiz.meta["generator"] == "template"
 
 
 def test_llm_mode_tops_up_when_validator_rejects(items_by_id: dict, monkeypatch) -> None:

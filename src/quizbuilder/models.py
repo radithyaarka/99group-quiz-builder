@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 
 Difficulty = Literal["basic", "intermediate", "advanced"]
 QuestionType = Literal["mcq", "truefalse"]
-GeneratorMode = Literal["bank", "llm", "auto"]
+GeneratorMode = Literal["bank", "template", "llm", "auto"]
+TemplateName = Literal["statement", "odd_one_out", "cloze", "truefalse"]
 
 
 class KnowledgeItem(BaseModel):
@@ -31,7 +32,8 @@ class Question(BaseModel):
     explanation: str
     difficulty: Difficulty
     topics: list[str]
-    generator: Literal["bank", "llm"] = "bank"
+    generator: Literal["bank", "template", "llm"] = "bank"
+    template: TemplateName | None = None
     source_id: str | None = None
     evidence: str | None = None
 
@@ -52,7 +54,7 @@ class QuizRequest(BaseModel):
     paraphrased: bool = False
     generator: GeneratorMode = Field(
         default="auto",
-        description="'bank' = curated items only, 'llm' = closed-book generation, 'auto' = llm when a key is set.",
+        description="'template' = offline composition, 'bank' = curated items only, 'llm' = closed-book generation, 'auto' = llm when a key is set, template otherwise.",
     )
 
 

@@ -15,8 +15,8 @@ def main() -> None:
     parser.add_argument("--types", default="mcq,truefalse", help="Comma-separated: mcq,truefalse")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--paraphrase", action="store_true", help="Use the LLM rewriter when a key is configured")
-    parser.add_argument("--generator", choices=["auto", "llm", "bank"], default="auto",
-                        help="auto = LLM when a key is set, bank otherwise")
+    parser.add_argument("--generator", choices=["auto", "llm", "template", "bank"], default="auto",
+                        help="auto = LLM when a key is set, template otherwise")
     parser.add_argument("--out", help="Write the quiz JSON to this path")
     args = parser.parse_args()
 

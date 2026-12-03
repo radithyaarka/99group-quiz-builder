@@ -14,9 +14,9 @@ Built for **Section 2, Option C** of the 99 Group AI Aptitude Challenge.
 | --- | --- |
 | **Input** | any free-text topic, 1–20 questions, optional difficulty and question types |
 | **Grounding** | 39 curated Indonesian property items; every question carries a `source_id` |
-| **Anti-hallucination** | six validator gates, fail-closed; unverified LLM drafts are dropped and topped up from the curated bank |
-| **No key required** | deterministic `bank` mode works offline; Gemini is optional |
-| **Verified** | 30 offline tests with zero network calls; 12-topic offline eval below |
+| **Anti-hallucination** | template mode is grounded by construction; every LLM draft passes six gates, fail-closed |
+| **No key required** | deterministic `template` mode composes new questions offline; Gemini is optional |
+| **Verified** | 32 offline tests with zero network calls; 12-topic template eval below |
 | **Run** | `pip install -e ".[dev]"` then `uvicorn quizbuilder.api:app --reload` |
 | **API docs** | interactive OpenAPI at `http://127.0.0.1:8000/docs` |
 
@@ -55,11 +55,17 @@ questions from those items and nothing else, and a validator checks every questi
 the quiz. A question that cannot be traced to a real sentence in the KB is dropped, and if too few
 survive, the quiz is topped up from the curated bank rather than shipping a short quiz.
 
-One pipeline, three modes:
+The offline path is a generator, not a selector. Three deterministic templates compose new prompts
+from the KB — a true-statement question against misconceptions, an odd-one-out misconception question,
+and a fill-in-the-blank over domain terms — and the curated bank is only the fallback when a template
+cannot be grounded.
 
-- `bank` — deterministic, no network. Builds questions from the curated items and shuffles options.
+One pipeline, four modes:
+
+- `template` — deterministic, no network. Composes statement, odd-one-out, and cloze questions from KB facts.
+- `bank` — deterministic curated selection, used when a template cannot be grounded.
 - `llm` — Gemini writes new questions from the retrieved items, then `validator.py` gates them.
-- `auto` (default) — uses `llm` when a key is configured, falls back to `bank` otherwise.
+- `auto` (default) — uses `llm` when a key is configured, falls back to `template` otherwise.
 
 ## How it works
 
@@ -67,12 +73,14 @@ One pipeline, three modes:
 flowchart LR
     T["topic (free text)"] --> R["TF-IDF retriever<br/>39 items + domain synonyms"]
     R --> G["grounding set<br/>6–10 items"]
-    G --> B["bank generator<br/>deterministic"]
+    G --> TPL["template generator<br/>statement / odd-one-out / cloze"]
+    G --> B["bank generator<br/>curated fallback"]
     G --> L["LLM generator<br/>closed book"]
     L --> V["validator<br/>six gates"]
     V -->|accepted| Q["quiz JSON"]
     V -->|rejected| F["repair round"]
     F --> L
+    TPL --> Q
     B --> Q
     Q --> U["web UI / CLI / API"]
 ```
@@ -88,25 +96,21 @@ Retriever (TF-IDF, local)          src/quizbuilder/retrieval.py
     ▼
 Grounding set (6-10 items)         src/quizbuilder/generator.py
     │
-    ├── bank mode ──────────────────────────────────┐
-    │     answer + 3 distractors, options shuffled   │
-    │     True/False uses claim or misconception     │
+    ├── template mode ─────────────────────────────┐
+    │     statement / odd-one-out / cloze            │
+    │     built from claim, misconception, terms     │
     │                                                │
-    └── llm mode ──────────────────────────────┐    │
-          │  closed-book prompt: only the items │    │
-          │  above, verbatim evidence required  │    │
-          ▼                                     │    │
-     validator.py  src/quizbuilder/validator.py │    │
-          │  source id exists                   │    │
-          │  evidence is a verbatim substring   │    │
-          │  no number outside the source item  │    │
-          │  4 unique options, valid answer idx │    │
-          │  correct option grounded, distractors not│
-          │  not a copy of the curated question │    │
-          ▼                                     │    │
-     accepted, else rejected with a reason      │    │
-          │                                     │    │
-          └──── one repair round, then top up ──┴────┘
+    ├── bank mode ──────────────────────────────┐    │
+    │     curated question + 3 distractors       │    │
+    │     options shuffled                       │    │
+    │                                            │    │
+    └── llm mode ───────────────────────────┐    │    │
+          │  closed-book prompt              │    │    │
+          │  verbatim evidence required      │    │    │
+          ▼                                  │    │    │
+     validator.py six gates                  │    │    │
+          │  accepted / rejected with reason │    │    │
+          └──── repair, then top up ─────────┴────┴────┘
                                                  │
                                                  ▼
                                           quiz JSON
@@ -144,19 +148,20 @@ FastAPI serves interactive OpenAPI documentation at `/docs`.
 
 Editable installs locate `knowledge/`, `templates/`, and `static/` automatically. For a non-editable install or a container, set `QUIZBUILDER_ROOT` to the directory that holds those three; the Dockerfile sets it to `/app`.
 
-`--generator` picks the path: `auto` (default) uses the LLM when a key is configured and the curated
-bank otherwise, `llm` forces generation and falls back if it fails, and `bank` never touches the
-network. The API accepts the same field: `{"topic": ..., "generator": "llm"}`.
+`--generator` picks the path: `auto` (default) uses the LLM when a key is configured and the offline
+`template` generator otherwise, `llm` forces generation and falls back if it fails, `template` composes
+new questions offline, and `bank` selects curated questions. The API accepts the same field:
+`{"topic": ..., "generator": "template"}`.
 
-LLM generation is off without a key and nothing breaks: the quiz is built from the curated bank and
-`meta.generator` says so. To enable it, copy `.env.example` to `.env`, set `QUIZBUILDER_LLM_API_KEY`,
+LLM generation is off without a key and nothing breaks: the template generator composes new questions
+from the KB and `meta.generator` says `template`. To enable it, copy `.env.example` to `.env`, set `QUIZBUILDER_LLM_API_KEY`,
 and leave `QUIZBUILDER_LLM_BASE_URL` pointing at the Gemini OpenAI-compatible endpoint. The loader in
 `llm.py` reads that file, so no `python-dotenv` dependency is needed and real environment variables
 still win.
 
-The UI picks this up automatically. Every question carries a badge with the generator and the
-`source_id` it was grounded in, and the status line reports how many questions were written, topped up,
-and rejected.
+The UI picks this up automatically. Every question carries a badge with the generator, the template
+name (when one was used), and the `source_id` it was grounded in. The status line reports how many
+questions were composed, topped up, and rejected.
 
 ## API
 
@@ -238,6 +243,8 @@ These are the parts I would want a reviewer to know, because they are the parts 
 
 **11. The "all of the above" guard could never fire.** It required all four options to have the same length *and* the first option to be exactly "all of the above", so a draft with "None of the above" sailed through. The review pass replaced it with a case-insensitive banned-option list, tightened the schema to exactly four options, and raised the evidence floor to eight words. Three tests cover the new rejections.
 
+**12. The offline mode was a selector, not a generator.** The first version's `bank` mode reused the curated question verbatim, so a reviewer without an API key saw a quiz selector rather than a quiz generator. The fix is a `template` mode that composes new prompts from the same facts: a true statement against three misconceptions, an odd-one-out misconception question, and a fill-in-the-blank over domain terms. The curated bank remains the fallback when a template cannot be grounded, and `auto` now falls back to `template`, not `bank`. `tests/test_quizbuilder.py::test_template_mode_composes_new_questions` locks the answer to the source item.
+
 ## What the validator actually rejected
 
 These come from real runs against `gemini-3.5-flash-lite`, not synthetic test data. `tests/test_validator.py` covers each failure mode with a fake client so the suite runs offline.
@@ -273,7 +280,7 @@ of the retrieved results so the model always has enough material to write five d
 
 - **Answer-level telemetry**: which items employees get wrong most often is the only honest signal for improving the KB. Right now the KB is edited on judgement alone.
 - **More items per topic**: 39 items is enough to show the mechanism, not enough for a weekly internal quiz habit. A content budget of ~10 items per topic tag would make repeats unlikely.
-- **A wider eval set**: `scripts/eval_offline.py` now covers 12 topics and checks grounding, option validity, true/false correctness, retrieval routing, and determinism. The next step is a rubric-based LLM judge and a random-topic sweep over the whole KB.
+- **A rubric-based judge**: the offline eval now covers the template path over 12 topics. The next step is an LLM judge for pedagogical quality and a random-topic sweep over the whole KB.
 - **Indonesian delivery**: the generator can already write in English. The internal audience is Indonesian, so the next prompt should force Indonesian for questions while keeping options consistent.
 
 ## Key prompts used
@@ -380,7 +387,8 @@ section2-quiz-builder/
 ├── src/quizbuilder/
 │   ├── models.py                   # pydantic v2 schemas
 │   ├── retrieval.py                # TF-IDF retriever, no dependencies
-│   ├── generator.py                # bank + closed-book LLM + top-up
+│   ├── generator.py                # template + bank + closed-book LLM + top-up
+│   ├── templates.py                # statement, odd-one-out, cloze composers
 │   ├── validator.py                # six gates the LLM must pass
 │   ├── llm.py                      # closed-book prompt, .env loader, graceful failure
 │   ├── service.py                  # the facade both front ends use
@@ -391,7 +399,7 @@ section2-quiz-builder/
 ├── templates/index.html
 ├── eval/                           # 12-topic eval set + results.json
 ├── scripts/eval_offline.py         # no-network eval harness
-├── tests/                          # 30 tests, no network
+├── tests/                          # 32 tests, no network
 │   ├── conftest.py                 # forces llm_available = False
 │   ├── test_quizbuilder.py
 │   └── test_validator.py           # rejection rules, fake LLM
@@ -405,17 +413,17 @@ section2-quiz-builder/
 
 ```
 $ python -m pytest -q
-..............................                                           [100%]
-30 passed
+................................                                         [100%]
+32 passed
 ```
 
-They cover: KB integrity (unique ids, ≥3 distractors, no option collisions), retrieval routing for KPR and legal queries, quiz shape and grounding, seed reproducibility, the difficulty filter, true/false option shape, unknown-topic fallback, the API endpoints, validation rejection, the service stats, the six validator gates, the exact-four-option schema, banned generic options, the minimum evidence length, and the LLM repair/top-up path with a fake client.
+They cover: KB integrity (unique ids, ≥3 distractors, no option collisions), retrieval routing for KPR and legal queries, quiz shape and grounding, seed reproducibility, the difficulty filter, true/false option shape, unknown-topic fallback, template composition and answer correctness, the curated-bank fallback, the API endpoints, validation rejection, the service stats, the six validator gates, the exact-four-option schema, banned generic options, the minimum evidence length, and the LLM repair/top-up path with a fake client.
 
 No test calls the network. `tests/conftest.py` forces the LLM off so the suite is deterministic; the live path is exercised by hand and captured in `samples/llm-quiz.json`.
 
 ## Offline evaluation
 
-`scripts/eval_offline.py` runs the deterministic `bank` path over 12 fixed topics (no key, no network) and writes `eval/results.json`. CI runs it with `--check`, which fails the build if any metric drops below its threshold.
+`scripts/eval_offline.py` runs the deterministic `template` path over 12 fixed topics (no key, no network) and writes `eval/results.json`. CI runs it with `--check`, which fails the build if any metric drops below its threshold.
 
 | Metric | Result | Threshold |
 | --- | --- | --- |
@@ -423,14 +431,17 @@ No test calls the network. `tests/conftest.py` forces the LLM off so the suite i
 | Questions grounded in a KB item | 96/96 (1.000) | 1.000 |
 | Unique source per question | 96/96 (1.000) | 1.000 |
 | Valid 4-option MCQs and binary true/false | 96/96 (1.000) | 1.000 |
-| True/false answer matches claim or misconception | 48/48 (1.000) | 1.000 |
+| Template answer matches source claim, misconception, or term | 52/52 (1.000) | 1.000 |
+| True/false answer matches claim or misconception | 44/44 (1.000) | 1.000 |
 | Same seed produces the same quiz | 12/12 (1.000) | 1.000 |
 | Retrieval hit@5 (expected topic tag) | 12/12 (1.000) | 0.900 |
 | Difficulty precision (`basic` request) | 48/48 (1.000) | 0.750 |
 
+Template mix across the 96 questions: 35 statement, 11 odd-one-out, 6 cloze, 44 true/false.
+
 Topics: KPR for first-time buyers, SHM/HGB certificates, agent skills 2025, Jakarta market, rental yield, BPHTB/PBB, fixed vs floating KPR, new-launch apartments, lead qualification, transport corridors, rumah subsidi/FLPP, and "banking in Indonesia" (the synonym-map case).
 
-**What this measures, and what it does not.** The eval set is tag-anchored: it checks routing, quiz integrity, true/false answer correctness, and determinism, not whether every question is pedagogically good. Answer quality on the LLM path is covered by the committed Gemini sample and the rejection examples above; a rubric-based LLM judge is future work.
+**What this measures, and what it does not.** The eval set is tag-anchored: it checks routing, quiz integrity, template answer correctness, true/false correctness, and determinism, not whether every question is pedagogically good. Answer quality on the LLM path is covered by the committed Gemini sample and the rejection examples above; a rubric-based LLM judge is future work.
 
 ## License
 

@@ -59,7 +59,7 @@ def test_quiz_shape_and_grounding(retriever: Retriever) -> None:
     assert len(quiz.questions) == 6
     kb_ids = {item.id for item in retriever.items}
     for question in quiz.questions:
-        assert question.id in kb_ids
+        assert question.source_id in kb_ids
         assert question.answer_index < len(question.options)
         assert len(set(question.options)) == len(question.options)
 
@@ -69,6 +69,36 @@ def test_seed_makes_quiz_reproducible(retriever: Retriever) -> None:
     first = generate_quiz(retriever, req)
     second = generate_quiz(retriever, req)
     assert [q.model_dump() for q in first.questions] == [q.model_dump() for q in second.questions]
+
+
+def test_template_mode_composes_new_questions(retriever: Retriever) -> None:
+    quiz = generate_quiz(
+        retriever,
+        QuizRequest(topic="KPR tips for first-time buyers", num_questions=8, seed=7, generator="template"),
+    )
+    assert quiz.meta["generator"] == "template"
+    assert quiz.meta["template_questions"] >= 1
+    assert any(q.template in {"statement", "odd_one_out", "cloze"} for q in quiz.questions)
+    assert len({q.source_id for q in quiz.questions}) == len(quiz.questions)
+
+    items_by_id = {item.id: item for item in retriever.items}
+    for question in quiz.questions:
+        item = items_by_id[question.source_id]
+        assert question.generator == "template"
+        if question.type == "truefalse":
+            assert question.options == ["True", "False"]
+        elif question.template == "statement":
+            assert question.options[question.answer_index] == item.claim
+        elif question.template == "odd_one_out":
+            assert question.options[question.answer_index] == item.misconception
+        elif question.template == "cloze":
+            assert question.options[question.answer_index].lower() in item.claim.lower()
+
+
+def test_bank_mode_stays_available(retriever: Retriever) -> None:
+    quiz = generate_quiz(retriever, QuizRequest(topic="KPR", num_questions=4, generator="bank"))
+    assert quiz.meta["generator"] == "bank"
+    assert all(question.generator == "bank" for question in quiz.questions)
 
 
 def test_difficulty_filter_is_respected(retriever: Retriever) -> None:
