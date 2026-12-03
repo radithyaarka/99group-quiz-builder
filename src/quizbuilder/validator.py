@@ -7,8 +7,17 @@ from .models import DraftQuestion, KnowledgeItem
 
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 WORD_RE = re.compile(r"[a-z']{4,}")
-MIN_OPTIONS = 2
-MAX_OPTIONS = 6
+MIN_OPTIONS = 4
+MAX_OPTIONS = 4
+MIN_EVIDENCE_WORDS = 8
+BANNED_OPTIONS = {
+    "all of the above",
+    "none of the above",
+    "all the above",
+    "none the above",
+    "both a and b",
+    "both a and c",
+}
 
 STOP = {
     "this", "that", "with", "from", "they", "their", "have", "been", "when", "what", "which",
@@ -68,16 +77,17 @@ def check_schema(draft: DraftQuestion) -> Rejection | None:
         return Rejection(draft.source_id, "answer index out of range", str(draft.answer_index))
     if any(not o.strip() for o in draft.options):
         return Rejection(draft.source_id, "empty option", "")
-    if len(draft.options) >= 4 and len({len(o) for o in draft.options}) == 1 and draft.options[0].strip().lower() == "all of the above":
-        return Rejection(draft.source_id, "all-of-the-above option", "")
+    for option in draft.options:
+        if option.strip().lower().rstrip(".") in BANNED_OPTIONS:
+            return Rejection(draft.source_id, "generic option", option.strip()[:40])
     return None
 
 
 def check_evidence(draft: DraftQuestion, item: KnowledgeItem) -> Rejection | None:
     """The draft must quote a real sentence from the item it claims to be grounded in."""
     evidence = normalize(draft.evidence)
-    if len(evidence) < 20:
-        return Rejection(draft.source_id, "evidence too short", evidence[:40])
+    if len(evidence.split()) < MIN_EVIDENCE_WORDS:
+        return Rejection(draft.source_id, "evidence too short", f"{len(evidence.split())} words")
 
     corpus = normalize(
         " ".join([item.question, item.answer, item.explanation, item.claim or "", item.misconception or ""])

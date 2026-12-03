@@ -107,7 +107,7 @@ def _bank_questions(scored: list[Scored], req: QuizRequest, seed: int) -> list[Q
     return questions
 
 
-def _llm_questions(drafts: list[DraftQuestion], items_by_id: dict[str, object], rng: random.Random) -> list[Question]:
+def _llm_questions(drafts: list[DraftQuestion], items_by_id: dict[str, object]) -> list[Question]:
     questions: list[Question] = []
     for draft in drafts:
         item = items_by_id[draft.source_id]
@@ -179,12 +179,11 @@ def _grounding(retriever: Retriever, req: QuizRequest) -> list:
 def generate_llm_quiz(retriever: Retriever, req: QuizRequest, max_rounds: int = 2) -> Quiz:
     """Closed-book generation with validation, top-up from the bank, and a repair round."""
     seed = req.seed if req.seed is not None else random.randrange(1, 10**9)
-    rng = random.Random(seed)
 
     grounding = _grounding(retriever, req)
     items_by_id = {item.id: item for item in grounding}
     if not grounding:
-        return _fallback_quiz(retriever, req, seed, "no knowledge items matched the topic")
+        return _fallback_quiz(retriever, req, "no knowledge items matched the topic")
 
     accepted: list[DraftQuestion] = []
     rejections: list[Rejection] = []
@@ -199,7 +198,7 @@ def generate_llm_quiz(retriever: Retriever, req: QuizRequest, max_rounds: int = 
             rejections=_repair_feedback(rejections, seen_sources) if round_index else None,
         )
         if result.raw_error and not result.drafts:
-            return _fallback_quiz(retriever, req, seed, result.raw_error)
+            return _fallback_quiz(retriever, req, result.raw_error)
 
         kept, rejected = validate_many(result.drafts, items_by_id, seen_sources)
         rejections.extend(rejected)
@@ -211,7 +210,7 @@ def generate_llm_quiz(retriever: Retriever, req: QuizRequest, max_rounds: int = 
         if not result.drafts:
             break
 
-    questions = _llm_questions(accepted, items_by_id, rng)
+    questions = _llm_questions(accepted, items_by_id)
     llm_count = len(questions)
 
     if len(questions) < req.num_questions:
@@ -246,7 +245,7 @@ def _repair_feedback(rejections: list[Rejection], seen_sources: set[str]) -> lis
     return feedback
 
 
-def _fallback_quiz(retriever: Retriever, req: QuizRequest, seed: int, error: str) -> Quiz:
+def _fallback_quiz(retriever: Retriever, req: QuizRequest, error: str) -> Quiz:
     quiz = generate_bank_quiz(retriever, req)
     quiz.meta["generator"] = "bank"
     quiz.meta["fallback_reason"] = error

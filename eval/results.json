@@ -1,0 +1,125 @@
+{
+  "generated_at": "2026-12-03T12:26:17+07:00",
+  "generator": "bank",
+  "seed": 7,
+  "cases": 12,
+  "questions": 96,
+  "metrics": {
+    "count_complete": 1.0,
+    "grounded_sources": 1.0,
+    "unique_sources": 1.0,
+    "valid_options": 1.0,
+    "truefalse_correct": 1.0,
+    "deterministic": 1.0,
+    "retrieval_hit_at_5": 1.0,
+    "difficulty_precision": 1.0
+  },
+  "thresholds": {
+    "count_complete": 1.0,
+    "grounded_sources": 1.0,
+    "unique_sources": 1.0,
+    "valid_options": 1.0,
+    "truefalse_correct": 1.0,
+    "deterministic": 1.0,
+    "retrieval_hit_at_5": 0.9,
+    "difficulty_precision": 0.75
+  },
+  "rows": [
+    {
+      "topic": "KPR tips for first-time buyers",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "legal certificate SHM and HGB",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "top skills of a property agent in 2025",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "property market updates in Jakarta",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "rental yield and cap rate",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "BPHTB and PBB property taxes",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "fixed versus floating KPR interest",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "buying a new launch apartment",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "lead qualification for property agents",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "Jakarta transport corridor premium",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "rumah subsidi and FLPP",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    },
+    {
+      "topic": "banking in Indonesia",
+      "questions": 8,
+      "unique_sources": 8,
+      "retrieval_hit_at_5": true,
+      "difficulty_matched": "4/4",
+      "problems": []
+    }
+  ]
+}

@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from pathlib import Path
 
 from . import llm
 from .generator import generate_quiz
 from .models import Quiz, QuizRequest
+from .paths import knowledge_path
 from .retrieval import Retriever, load_kb
 
-KB_PATH = Path(__file__).resolve().parents[2] / "knowledge" / "property_kb.json"
+KB_PATH = knowledge_path()
 
 
 @lru_cache(maxsize=1)
@@ -52,5 +52,5 @@ class QuizService:
             "topics": len(self.retriever.topics()),
             "by_difficulty": by_difficulty,
             "llm_available": llm.llm_available(),
-            "llm_model": llm._settings()[2],
+            "llm_model": llm.model_name(),
         }

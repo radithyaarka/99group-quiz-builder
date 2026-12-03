@@ -5,7 +5,20 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quizbuilder"
 version = "1.0.0"
-description = "Property-industry quiz generator for 99 Group employees"
+description = "Grounded property-industry quiz generator for 99 Group employees"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Mohammad Arkananta Radithya Taratugang" }]
+keywords = ["quiz", "rag", "retrieval", "property", "gemini", "fastapi"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Education",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Education :: Testing",
+]
 requires-python = ">=3.10"
 dependencies = [
   "fastapi>=0.110",
@@ -19,6 +32,11 @@ dev = ["pytest>=8", "httpx>=0.27"]
 
 [project.scripts]
 quizbuilder = "quizbuilder.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/radithyaarka/99group-quiz-builder"
+Repository = "https://github.com/radithyaarka/99group-quiz-builder"
+Issues = "https://github.com/radithyaarka/99group-quiz-builder/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

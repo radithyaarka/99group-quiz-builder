@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -9,13 +7,13 @@ from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 
 from .models import Quiz, QuizRequest
+from .paths import static_path, templates_path
 from .service import QuizService
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates = Jinja2Templates(directory=str(templates_path()))
 
 app = FastAPI(title="99 Group Property Quiz Builder", version="1.0.0")
-app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.mount("/static", StaticFiles(directory=str(static_path())), name="static")
 service = QuizService()
 
 

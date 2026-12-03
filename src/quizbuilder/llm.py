@@ -5,16 +5,16 @@ import os
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from .models import DraftQuestion, KnowledgeItem
+from .paths import env_path
 
 DEFAULT_BASE = "https://api.openai.com/v1"
 DEFAULT_MODEL = "gpt-4o-mini"
 TIMEOUT_SECONDS = 90
 
-ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+ENV_FILE = env_path()
 
 GENERATION_PROMPT = """You write multiple-choice quiz questions about the Indonesian property industry for 99 Group employees.
 
@@ -84,6 +84,10 @@ def _settings() -> tuple[str, str, str]:
     base = os.environ.get("QUIZBUILDER_LLM_BASE_URL", DEFAULT_BASE).rstrip("/")
     model = os.environ.get("QUIZBUILDER_LLM_MODEL", DEFAULT_MODEL)
     return key, base, model
+
+
+def model_name() -> str:
+    return _settings()[2]
 
 
 def _chat(system: str, user: str, temperature: float = 0.6) -> str | None:

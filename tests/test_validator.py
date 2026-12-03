@@ -74,6 +74,31 @@ def test_duplicate_options_are_rejected(items_by_id: dict) -> None:
     assert rejection.reason == "duplicate options"
 
 
+def test_option_count_must_be_four(items_by_id: dict) -> None:
+    draft = grounded(items_by_id)
+    draft.options = draft.options[:3]
+    draft.answer_index = 0
+    rejection = validator.validate(draft, items_by_id)
+    assert rejection is not None
+    assert rejection.reason == "option count"
+
+
+def test_generic_option_is_rejected(items_by_id: dict) -> None:
+    draft = grounded(items_by_id)
+    draft.options[2] = "None of the above"
+    rejection = validator.validate(draft, items_by_id)
+    assert rejection is not None
+    assert rejection.reason == "generic option"
+
+
+def test_short_evidence_is_rejected(items_by_id: dict) -> None:
+    draft = grounded(items_by_id)
+    draft.evidence = "30% is the ceiling."
+    rejection = validator.validate(draft, items_by_id)
+    assert rejection is not None
+    assert rejection.reason == "evidence too short"
+
+
 def test_copy_of_curated_question_is_rejected(items_by_id: dict) -> None:
     draft = grounded(items_by_id)
     draft.prompt = items_by_id["kpr-dti"].question

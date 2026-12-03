@@ -1,8 +1,35 @@
 # 99 Group Property Quiz Builder
 
+[![CI](https://github.com/radithyaarka/99group-quiz-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/radithyaarka/99group-quiz-builder/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%20%7C%203.12-1f6feb)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
+
 A quiz generator for 99 Group employees. You give it a topic, it writes a grounded quiz on Indonesian property-industry knowledge.
 
 Built for **Section 2, Option C** of the 99 Group AI Aptitude Challenge.
+
+## At a glance
+
+| | |
+| --- | --- |
+| **Input** | any free-text topic, 1–20 questions, optional difficulty and question types |
+| **Grounding** | 39 curated Indonesian property items; every question carries a `source_id` |
+| **Anti-hallucination** | six validator gates, fail-closed; unverified LLM drafts are dropped and topped up from the curated bank |
+| **No key required** | deterministic `bank` mode works offline; Gemini is optional |
+| **Verified** | 30 offline tests with zero network calls; 12-topic offline eval below |
+| **Run** | `pip install -e ".[dev]"` then `uvicorn quizbuilder.api:app --reload` |
+| **API docs** | interactive OpenAPI at `http://127.0.0.1:8000/docs` |
+
+### How this meets the brief
+
+| Brief requirement | Implementation | Evidence |
+| --- | --- | --- |
+| "any topic as the input" | free-text `topic` field; TF-IDF retrieval plus a domain synonym map | `src/quizbuilder/retrieval.py`; `test_retrieval_finds_*` |
+| "quiz for 99 Group employees" | internal-learning UI with answer, grade, and explanations | `templates/index.html`, `static/app.js`; screenshots below |
+| "property industry knowledge" | 39 curated items across KPR, legal, agent skills, Jakarta market, investment, and rental | `knowledge/property_kb.json`; `test_kb_loads_and_is_unique` |
+| automated generation | one `POST /api/quizzes` returns a complete quiz; the CLI uses the same service | `src/quizbuilder/api.py`, `cli.py` |
+| no invented facts | closed-book prompt, verbatim evidence, numeric guard, grounded answer, distractor check | `src/quizbuilder/validator.py`; `tests/test_validator.py` |
+| reproducible | seeded bank mode, offline tests and eval, CI on Python 3.10 and 3.12 | `scripts/eval_offline.py`, `.github/workflows/ci.yml` |
 
 ```
 $ quizbuilder "Top skills of a property agent in 2025" --num 8
@@ -11,6 +38,7 @@ wrote 8 questions to quiz.json
 
 ![Home](docs/ui-home.png)
 ![Generated quiz](docs/ui-quiz.png)
+![Graded quiz](docs/ui-graded.png)
 
 ---
 
@@ -27,13 +55,27 @@ questions from those items and nothing else, and a validator checks every questi
 the quiz. A question that cannot be traced to a real sentence in the KB is dropped, and if too few
 survive, the quiz is topped up from the curated bank rather than shipping a short quiz.
 
-Two generators share this pipeline:
+One pipeline, three modes:
 
 - `bank` — deterministic, no network. Builds questions from the curated items and shuffles options.
 - `llm` — Gemini writes new questions from the retrieved items, then `validator.py` gates them.
 - `auto` (default) — uses `llm` when a key is configured, falls back to `bank` otherwise.
 
 ## How it works
+
+```mermaid
+flowchart LR
+    T["topic (free text)"] --> R["TF-IDF retriever<br/>39 items + domain synonyms"]
+    R --> G["grounding set<br/>6–10 items"]
+    G --> B["bank generator<br/>deterministic"]
+    G --> L["LLM generator<br/>closed book"]
+    L --> V["validator<br/>six gates"]
+    V -->|accepted| Q["quiz JSON"]
+    V -->|rejected| F["repair round"]
+    F --> L
+    B --> Q
+    Q --> U["web UI / CLI / API"]
+```
 
 ```
 topic text
@@ -90,7 +132,17 @@ quizbuilder "legal certificate SHM and HGB" --num 5 --difficulty advanced --gene
 
 # tests
 python -m pytest -q
+
+# offline evaluation (no key, no network)
+python scripts/eval_offline.py
+
+# container
+docker build -t quizbuilder . && docker run --rm -p 8000:8000 quizbuilder
 ```
+
+FastAPI serves interactive OpenAPI documentation at `/docs`.
+
+Editable installs locate `knowledge/`, `templates/`, and `static/` automatically. For a non-editable install or a container, set `QUIZBUILDER_ROOT` to the directory that holds those three; the Dockerfile sets it to `/app`.
 
 `--generator` picks the path: `auto` (default) uses the LLM when a key is configured and the curated
 bank otherwise, `llm` forces generation and falls back if it fails, and `bank` never touches the
@@ -121,6 +173,23 @@ curl -X POST http://127.0.0.1:8000/api/quizzes \
   -d '{"topic":"top skills of a property agent in 2025","num_questions":5,"difficulty":"advanced"}'
 ```
 
+One question from a response (abridged). `source_id` and `evidence` are the audit trail the validator checked:
+
+```json
+{
+  "type": "mcq",
+  "prompt": "Before approving a KPR, what monthly installment share keeps a borrower safest?",
+  "options": ["About half of take-home pay", "Around three in ten of monthly income",
+              "Up to four fifths of monthly income", "One tenth of monthly income"],
+  "answer_index": 1,
+  "difficulty": "intermediate",
+  "topics": ["kpr", "affordability"],
+  "generator": "llm",
+  "source_id": "kpr-dti",
+  "evidence": "Most lenders treat roughly 30% of monthly income as the safe ceiling for a KPR installment."
+}
+```
+
 ## The knowledge base
 
 `knowledge/property_kb.json` is the whole product. 39 items, 53 topic tags, covering:
@@ -132,6 +201,13 @@ curl -X POST http://127.0.0.1:8000/api/quizzes \
 - **Investment and rental**: gross yield vs cap rate, liquidity, leverage, deposits, renewal, utilities and maintenance fee
 
 Wording is deliberately hedged where rules vary by region or change yearly ("usually", "most lenders", "typically"). Where a number appears, it is a rule of thumb, not a citation, and the item's explanation says so.
+
+## Safety and security
+
+- **No secrets in the repo.** The Gemini key is read from `.env` or environment variables; `.env` is gitignored, and `.env.example` contains only empty placeholders.
+- **Model output is not trusted.** Every LLM draft passes the validator before it is serialized; rejected drafts never reach the quiz JSON.
+- **No HTML injection.** The UI writes quiz text with `textContent`, never `innerHTML`, so model or topic text cannot become markup.
+- **Fail closed.** If the model fails or all drafts are rejected, the response is a bank quiz with `fallback_reason` in `meta`, not an unverified answer.
 
 ## What went wrong while building it
 
@@ -159,6 +235,8 @@ These are the parts I would want a reviewer to know, because they are the parts 
 - "Banking in Indonesia" matched no item at all, because the KB speaks `kpr`, `mortgage`, `credit` while the topic says `banking`. `_grounding()` had no top-up at all, so the model was asked for eight questions from two facts. Two fixes: a small domain synonym map in `retrieval.py` (`banking → bank, kpr, mortgage, credit, loan`, and a dozen more), and a minimum grounding size of `max(6, num_questions)` that tops up from the rest of the KB. The same topic now produces 8 of 8 LLM questions. `tests/test_validator.py::test_thin_topic_gets_enough_grounding` locks it in.
 
 **10. The explanation paragraph was rendered in the question-number column.** The question card is a CSS grid (`72px 1fr`), and `gradeQuiz` appended the explanation to the card itself rather than to the `.q-body` child. It therefore fell into the narrow index column and wrapped to one or two words per line. The fix appends to `.q-body`, and `grid-column: 2` in the CSS is now belt and braces rather than a workaround.
+
+**11. The "all of the above" guard could never fire.** It required all four options to have the same length *and* the first option to be exactly "all of the above", so a draft with "None of the above" sailed through. The review pass replaced it with a case-insensitive banned-option list, tightened the schema to exactly four options, and raised the evidence floor to eight words. Three tests cover the new rejections.
 
 ## What the validator actually rejected
 
@@ -195,7 +273,7 @@ of the retrieved results so the model always has enough material to write five d
 
 - **Answer-level telemetry**: which items employees get wrong most often is the only honest signal for improving the KB. Right now the KB is edited on judgement alone.
 - **More items per topic**: 39 items is enough to show the mechanism, not enough for a weekly internal quiz habit. A content budget of ~10 items per topic tag would make repeats unlikely.
-- **An eval harness**: generate 100 quizzes over random topics and assert every question maps to a KB item, every answer index is correct, and no quiz repeats an item. Some of that is in the tests; a batch harness would extend it to the whole KB.
+- **A wider eval set**: `scripts/eval_offline.py` now covers 12 topics and checks grounding, option validity, true/false correctness, retrieval routing, and determinism. The next step is a rubric-based LLM judge and a random-topic sweep over the whole KB.
 - **Indonesian delivery**: the generator can already write in English. The internal audience is Indonesian, so the next prompt should force Indonesian for questions while keeping options consistent.
 
 ## Key prompts used
@@ -306,14 +384,19 @@ section2-quiz-builder/
 │   ├── validator.py                # six gates the LLM must pass
 │   ├── llm.py                      # closed-book prompt, .env loader, graceful failure
 │   ├── service.py                  # the facade both front ends use
+│   ├── paths.py                    # asset resolution (editable install or QUIZBUILDER_ROOT)
 │   ├── api.py                      # FastAPI + Jinja UI
 │   └── cli.py                      # same service, terminal output
 ├── static/                         # app.js, styles.css
 ├── templates/index.html
-├── tests/                          # 27 tests, no network
+├── eval/                           # 12-topic eval set + results.json
+├── scripts/eval_offline.py         # no-network eval harness
+├── tests/                          # 30 tests, no network
 │   ├── conftest.py                 # forces llm_available = False
 │   ├── test_quizbuilder.py
 │   └── test_validator.py           # rejection rules, fake LLM
+├── .github/workflows/ci.yml        # pytest + eval on 3.10 and 3.12
+├── Dockerfile
 ├── samples/llm-quiz.json           # real Gemini output, all 5 accepted
 └── docs/                           # screenshots
 ```
@@ -322,10 +405,33 @@ section2-quiz-builder/
 
 ```
 $ python -m pytest -q
-.........................                                                [100%]
-27 passed in 0.62s
+..............................                                           [100%]
+30 passed
 ```
 
-They cover: KB integrity (unique ids, ≥3 distractors, no option collisions), retrieval routing for KPR and legal queries, quiz shape and grounding, seed reproducibility, the difficulty filter, true/false option shape, unknown-topic fallback, the API endpoints, validation rejection, the service stats, the six validator gates, and the LLM repair/top-up path with a fake client.
+They cover: KB integrity (unique ids, ≥3 distractors, no option collisions), retrieval routing for KPR and legal queries, quiz shape and grounding, seed reproducibility, the difficulty filter, true/false option shape, unknown-topic fallback, the API endpoints, validation rejection, the service stats, the six validator gates, the exact-four-option schema, banned generic options, the minimum evidence length, and the LLM repair/top-up path with a fake client.
 
 No test calls the network. `tests/conftest.py` forces the LLM off so the suite is deterministic; the live path is exercised by hand and captured in `samples/llm-quiz.json`.
+
+## Offline evaluation
+
+`scripts/eval_offline.py` runs the deterministic `bank` path over 12 fixed topics (no key, no network) and writes `eval/results.json`. CI runs it with `--check`, which fails the build if any metric drops below its threshold.
+
+| Metric | Result | Threshold |
+| --- | --- | --- |
+| Quizzes with the requested count | 12/12 (1.000) | 1.000 |
+| Questions grounded in a KB item | 96/96 (1.000) | 1.000 |
+| Unique source per question | 96/96 (1.000) | 1.000 |
+| Valid 4-option MCQs and binary true/false | 96/96 (1.000) | 1.000 |
+| True/false answer matches claim or misconception | 48/48 (1.000) | 1.000 |
+| Same seed produces the same quiz | 12/12 (1.000) | 1.000 |
+| Retrieval hit@5 (expected topic tag) | 12/12 (1.000) | 0.900 |
+| Difficulty precision (`basic` request) | 48/48 (1.000) | 0.750 |
+
+Topics: KPR for first-time buyers, SHM/HGB certificates, agent skills 2025, Jakarta market, rental yield, BPHTB/PBB, fixed vs floating KPR, new-launch apartments, lead qualification, transport corridors, rumah subsidi/FLPP, and "banking in Indonesia" (the synonym-map case).
+
+**What this measures, and what it does not.** The eval set is tag-anchored: it checks routing, quiz integrity, true/false answer correctness, and determinism, not whether every question is pedagogically good. Answer quality on the LLM path is covered by the committed Gemini sample and the rejection examples above; a rubric-based LLM judge is future work.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
