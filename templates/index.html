@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Property quiz builder — 99 Group</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="paper" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <p class="issue">99 Group · Internal learning · Property knowledge</p>
+    <div class="masthead-row">
+      <h1>Property quiz builder</h1>
+      <dl class="stats">
+        <div><dt>Knowledge items</dt><dd>{{ stats["items"] }}</dd></div>
+        <div><dt>Topic tags</dt><dd>{{ stats["topics"] }}</dd></div>
+        <div><dt>LLM</dt><dd>{{ "on" if stats["llm_available"] else "off" }}</dd></div>
+      </dl>
+    </div>
+    <p class="lede">Type a topic. Get a short quiz on Indonesian property practice, built only from the knowledge base. Every question cites the item it came from.</p>
+  </header>
+
+  <main class="shell">
+    <form id="quiz-form" class="controls">
+      <label class="field grow">
+        <span>Topic</span>
+        <input id="topic" name="topic" required minlength="2" maxlength="200"
+               placeholder="Top skills of a property agent in 2025" />
+      </label>
+      <label class="field">
+        <span>Questions</span>
+        <input id="num" name="num" type="number" min="1" max="20" value="8" />
+      </label>
+      <label class="field">
+        <span>Difficulty</span>
+        <select id="difficulty" name="difficulty">
+          <option value="">Mixed</option>
+          <option value="basic">Basic</option>
+          <option value="intermediate">Intermediate</option>
+          <option value="advanced">Advanced</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Generator</span>
+        <select id="generator" name="generator">
+          <option value="auto">Auto</option>
+          <option value="llm">LLM (grounded)</option>
+          <option value="bank">Curated bank</option>
+        </select>
+      </label>
+      <button type="submit" id="generate" class="primary">Generate quiz</button>
+    </form>
+
+    <div class="chips" id="topic-chips" aria-label="Suggested topics">
+      {% for topic in topics %}<button type="button" class="chip" data-topic="{{ topic }}">{{ topic }}</button>{% endfor %}
+    </div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <section id="quiz" class="quiz" hidden></section>
+    <section id="result" class="result" aria-live="polite" hidden></section>
+  </main>
+
+  <footer class="foot">
+    <p>Knowledge base: 39 curated items, versioned in <code>knowledge/property_kb.json</code>. Indonesian terms are kept on purpose.</p>
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>

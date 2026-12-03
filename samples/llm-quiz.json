@@ -1,0 +1,144 @@
+{
+  "note": "Real output captured from the Gemini endpoint configured in .env. Prompt and schema live in src/quizbuilder/llm.py; every question was accepted by validator.py.",
+  "model": "gemini-3.5-flash-lite",
+  "meta": {
+    "seed": 11,
+    "count": 5,
+    "difficulty": null,
+    "generator": "llm",
+    "llm_questions": 5,
+    "bank_topup": 0,
+    "retrieval": "tfidf-local"
+  },
+  "rejections": [],
+  "quiz": {
+    "topic": "Top skills of a property agent in 2025",
+    "generated_at": "2026-12-02T12:47:05+07:00",
+    "questions": [
+      {
+        "id": "llm-agent-2025-pricing",
+        "type": "mcq",
+        "prompt": "What sets apart the strongest property agents in 2025?",
+        "options": [
+          "Posting frequently on social media",
+          "Data-literate pricing: reading comparable sales and adjusting before the market moves",
+          "Setting prices based purely on owner emotion",
+          "Using guesswork to set asking prices"
+        ],
+        "answer_index": 1,
+        "explanation": "Buyers and sellers now arrive with online comparables. Agents who price from evidence keep mandates; agents who price from instinct lose them.",
+        "difficulty": "advanced",
+        "topics": [
+          "agent",
+          "skills",
+          "market",
+          "pricing",
+          "2025"
+        ],
+        "generator": "llm",
+        "source_id": "agent-2025-pricing",
+        "evidence": "In 2025 the strongest agents differentiate on data-literate pricing rather than on posting frequency."
+      },
+      {
+        "id": "llm-agent-negotiation",
+        "type": "mcq",
+        "prompt": "How does effective price negotiation work for an agent?",
+        "options": [
+          "Pushing the seller's target number",
+          "Present evidence and protect both sides' interests instead of pushing a number",
+          "Ignoring comparable data entirely",
+          "Insisting on the highest possible asking price"
+        ],
+        "answer_index": 1,
+        "explanation": "An agent who overprices to win a mandate loses it later. Evidence-based negotiation keeps the transaction alive through due diligence.",
+        "difficulty": "intermediate",
+        "topics": [
+          "agent",
+          "skills",
+          "negotiation"
+        ],
+        "generator": "llm",
+        "source_id": "agent-negotiation",
+        "evidence": "Negotiation works when the agent presents comparable evidence, not when the agent pushes a target number."
+      },
+      {
+        "id": "llm-agent-defect-disclosure",
+        "type": "mcq",
+        "prompt": "What should an agent do when asked to hide a property defect?",
+        "options": [
+          "Refuse, and disclose it: hiding material defects is misrepresentation",
+          "Hide the defect to close the deal",
+          "Stay silent until the buyer notices",
+          "Leave it up to the owner without telling anyone"
+        ],
+        "answer_index": 0,
+        "explanation": "Concealing a material defect exposes the agent and the owner to cancellation and damages. It also ends the agent's reputation with the buyer pool.",
+        "difficulty": "advanced",
+        "topics": [
+          "agent",
+          "ethics",
+          "compliance"
+        ],
+        "generator": "llm",
+        "source_id": "agent-defect-disclosure",
+        "evidence": "An agent must refuse to hide a material property defect, because concealment is misrepresentation."
+      },
+      {
+        "id": "llm-agent-crm",
+        "type": "mcq",
+        "prompt": "What is the primary benefit of using a CRM for an agent?",
+        "options": [
+          "Following up leads consistently instead of relying on memory",
+          "Calculating agent commissions automatically",
+          "Determining notarisation fees",
+          "Setting property asking prices"
+        ],
+        "answer_index": 0,
+        "explanation": "Most deals die from silence, not from a lost negotiation. A CRM makes the next follow-up visible.",
+        "difficulty": "basic",
+        "topics": [
+          "agent",
+          "skills",
+          "crm",
+          "sales"
+        ],
+        "generator": "llm",
+        "source_id": "agent-crm",
+        "evidence": "A CRM keeps agent follow-ups consistent, which is where most pipeline value is lost."
+      },
+      {
+        "id": "llm-agent-qualify",
+        "type": "mcq",
+        "prompt": "What is the benefit of qualifying a lead before a viewing?",
+        "options": [
+          "To confirm budget, financing readiness, and timeline, saving both sides time",
+          "To close the deal without a viewing",
+          "To show as many properties as possible",
+          "To determine the notary fees"
+        ],
+        "answer_index": 0,
+        "explanation": "Unqualified viewings look like activity but rarely convert. Three questions on budget, financing, and timeline do more than a month of showings.",
+        "difficulty": "basic",
+        "topics": [
+          "agent",
+          "skills",
+          "leads",
+          "sales"
+        ],
+        "generator": "llm",
+        "source_id": "agent-qualify",
+        "evidence": "Qualifying on budget, financing readiness, and timeline is what separates productive viewings from busywork."
+      }
+    ],
+    "meta": {
+      "seed": 11,
+      "count": 5,
+      "difficulty": null,
+      "generator": "llm",
+      "llm_questions": 5,
+      "bank_topup": 0,
+      "rejections": [],
+      "retrieval": "tfidf-local"
+    }
+  }
+}
