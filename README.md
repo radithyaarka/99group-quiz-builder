@@ -132,10 +132,9 @@ API, and `/docs` are unchanged. Free Spaces are also ZeroGPU, which refuses to s
 what the Space installs. The `Dockerfile` still reads `$PORT` (default 8000) and runs the app
 standalone.
 
-`render.yaml` and `.github/workflows/keep-alive.yml` are kept for the Render path, which needs a
-payment method on file; the free-tier keep-alive pings `/api/health` every 10 minutes during
-06:00-22:00 WIB only, because a 24/7 ping is 744 hours in a 31-day month against Render's 750
-free instance hours and an overage suspends every free service in the workspace.
+`render.yaml` is kept for the Render path, which needs a payment method on file. The live
+Hugging Face Space is kept warm by `.github/workflows/keep-alive.yml`, which pings
+`https://areuka-quizbot.hf.space/api/health` every 10 minutes during 06:00-22:00 WIB only.
 
 ```bash
 pip install -e ".[dev]"

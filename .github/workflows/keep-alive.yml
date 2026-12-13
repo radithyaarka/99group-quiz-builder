@@ -3,8 +3,8 @@ name: Keep alive
 on:
   schedule:
     # Every 10 minutes between 06:00 and 22:00 WIB (23:00-15:00 UTC).
-    # 16h/day keeps the workspace well under Render's 750 free instance hours;
-    # a 24/7 ping would be 744h in a 31-day month and risk suspending every free service.
+    # The live app runs on a free Hugging Face Space, which sleeps after a long
+    # period without traffic; this keeps it warm during Indonesian working hours.
     - cron: "*/10 0-14,23 * * *"
   workflow_dispatch:
 
@@ -14,16 +14,18 @@ jobs:
     steps:
       - name: Ping health endpoint
         run: |
-          url="${RENDER_URL%/}/api/health"
+          url="https://areuka-quizbot.hf.space/api/health"
           for attempt in 1 2 3; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$url")
-            echo "attempt $attempt -> HTTP $code"
+            # `|| true` keeps `bash -e` from aborting the step when curl itself
+            # fails (DNS, timeout); the empty code is reported as 000.
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$url" || true)
+            echo "attempt $attempt -> HTTP ${code:-000}"
             if [ "$code" = "200" ]; then
               exit 0
             fi
-            sleep 20
+            if [ "$attempt" -lt 3 ]; then
+              sleep 20
+            fi
           done
           echo "health check did not return 200" >&2
           exit 1
-        env:
-          RENDER_URL: ${{ vars.RENDER_URL }}
